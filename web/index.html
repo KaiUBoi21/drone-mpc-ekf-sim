@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>drone-mpc-ekf-sim</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>drone-mpc-ekf-sim</h1>
+      <a href="https://github.com/KaiUBoi21/drone-mpc-ekf-sim">source</a>
+    </header>
+    <main>
+      <form id="controls">
+        <label>Vehicle
+          <select name="vehicle"><option value="0">Quadcopter, 3D</option><option value="1">Rocket landing, 2D</option></select>
+        </label>
+        <label>Controller
+          <select name="controller"><option value="0">MPC</option><option value="1">LQR, clipped</option></select>
+        </label>
+        <label>Gust peak <output></output><input name="gust" type="range" min="0" max="15" step="0.5" value="6" data-unit=" m/s" /></label>
+        <label>Sensor noise <output></output><input name="noise" type="range" min="0" max="5" step="0.1" value="1" data-unit="x" /></label>
+        <label>Fix dropout <output></output><input name="dropout" type="range" min="0" max="0.95" step="0.05" value="0.1" data-unit="" /></label>
+        <label>Seed <input name="seed" type="number" min="1" max="99999" value="1" /></label>
+        <button type="button" id="play">Pause</button>
+      </form>
+      <section>
+        <canvas id="scene" aria-label="Vehicle trajectory. Drag to rotate."></canvas>
+        <canvas id="plots" aria-label="Tracking error, estimation error, wind and thrust over time"></canvas>
+        <input id="time" type="range" min="0" value="0" aria-label="Time" />
+        <p id="stats"></p>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
