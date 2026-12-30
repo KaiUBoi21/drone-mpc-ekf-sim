@@ -1,0 +1,8 @@
+build*/
+node_modules/
+web/dist/
+web/public/sim.js
+web/public/sim.wasm
+*.csv
+.DS_Store
+.gstack/
