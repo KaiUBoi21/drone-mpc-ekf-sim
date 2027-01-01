@@ -81,6 +81,17 @@ Rotors take time to change speed. `--motor-lag` adds a first-order lag to the qu
 
 Compensation mostly fails at 80 ms. It is applied after MPC, which plans neither for the lag nor for the overdriven command hitting its limits.
 
+Position sensors sometimes report a fix that is far off, as GPS does near buildings. `--outlier P` gives a fraction of fixes 100 times the normal noise, and `--gate NIS` makes the filter reject any fix whose NIS is above the limit. With 10% outliers, seed 1:
+
+| Metric | No gate | Gate at 16 |
+|---|---|---|
+| Quadcopter position estimate RMSE | 2.43 m | 0.11 m |
+| Quadcopter tracking RMSE | diverges | 0.30 m |
+| Rocket touchdown, distance off target | 95.7 m | 0.30 m |
+| Rocket touchdown, vertical speed | 98.3 m/s | 0.48 m/s |
+
+A correct filter exceeds 16 in about 0.1% of quadcopter fixes and 0.03% of rocket fixes, so few good fixes are lost.
+
 ## Limitations
 
 - The quadcopter MPC linearizes about hover, so errors that demand large tilt angles leave its valid region. That is why it also fails at 5.3 m.
