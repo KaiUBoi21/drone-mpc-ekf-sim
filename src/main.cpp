@@ -12,7 +12,8 @@ int usage() {
     std::fprintf(stderr,
                  "usage: simulate [--vehicle quad|rocket] [--controller mpc|lqr] [--gust M/S]\n"
                  "                [--noise SCALE] [--dropout P] [--offset SCALE]\n"
-                 "                [--motor-lag SECONDS] [--seed N] [--csv FILE]\n");
+                 "                [--motor-lag SECONDS] [--assumed-lag SECONDS]\n"
+                 "                [--seed N] [--csv FILE]\n");
     return 2;
 }
 
@@ -39,6 +40,8 @@ int main(int argc, char** argv) {
                 cfg.offset = std::stod(value);
             else if (key == "--motor-lag")
                 cfg.motor_lag = std::stod(value);
+            else if (key == "--assumed-lag")
+                cfg.assumed_lag = std::stod(value);
             else if (key == "--seed")
                 cfg.seed = std::stoull(value);
             else if (key == "--csv")

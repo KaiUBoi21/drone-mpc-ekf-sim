@@ -73,6 +73,15 @@ TEST(Quad, ToleratesSmallMotorLag) {
     EXPECT_NE(s.tracking_rmse, run(Config{}).tracking_rmse);
 }
 
+// 60 ms of rotor lag is unstable unless the controller accounts for it.
+TEST(Quad, LagCompensationRestoresStability) {
+    Config c;
+    c.motor_lag = 0.06;
+    EXPECT_GT(max_error(run(c), 12, 16), 10.0);
+    c.assumed_lag = 0.06;
+    EXPECT_LT(max_error(run(c), 12, 16), 0.5);
+}
+
 TEST(Rocket, LandsSoftlyAcrossSeedsAndGusts) {
     for (int seed = 1; seed <= 10; ++seed)
         for (double gust : {0.0, 12.0}) {

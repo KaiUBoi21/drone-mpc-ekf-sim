@@ -23,6 +23,7 @@ struct Config {
     double outage_length = 1.0;
     double offset = 1.0;       // multiplier on the quad's initial position error
     double motor_lag = 0.0;    // quad rotor time constant [s], unknown to MPC and EKF
+    double assumed_lag = 0.0;  // rotor time constant the controller and EKF compensate [s]
     std::uint64_t seed = 1;
 };
 
@@ -237,8 +238,13 @@ inline Summary run_quad(const Config& cfg) {
     double nis = 0.0, iterations = 0.0;
     // Identical rotors with a first-order lag put the same lag on total thrust
     // and on every torque, so it can be applied to u directly.
-    const double response = cfg.motor_lag > 0 ? 1.0 - std::exp(-kDt / cfg.motor_lag) : 1.0;
-    Vec<M> u = hover, applied = hover;
+    const auto response = [](double period, double lag) {
+        return lag > 0 ? 1.0 - std::exp(-period / lag) : 1.0;
+    };
+    const auto follow = [&](const Vec<M>& from, const Vec<M>& to, double lag) {
+        return lag > 0 ? from + response(kDt, lag) * (to - from) : to;
+    };
+    Vec<M> u = hover, applied = hover, modeled = hover;
     const int steps = 1600;
     out.samples.reserve(steps);
     for (int k = 0; k < steps; ++k) {
@@ -261,10 +267,17 @@ inline Summary run_quad(const Config& cfg) {
             }
             u = now.second + detail::track(cfg.controller, mpc, riccati.K, est - now.first, offsets,
                                            bounds, iterations);
+            // Overdrive the command so a rotor with the assumed lag reaches the
+            // requested input by the end of this control period.
+            if (cfg.assumed_lag > 0) {
+                u = modeled + (1.0 / response(kControlDt, cfg.assumed_lag)) * (u - modeled);
+                for (std::size_t i = 0; i < M; ++i) u[i] = std::clamp(u[i], u_lo[i], u_hi[i]);
+            }
         }
 
         const Vec<3> w = wind.step(t, noise);
-        applied = response < 1.0 ? applied + response * (u - applied) : u;
+        applied = follow(applied, u, cfg.motor_lag);
+        modeled = follow(modeled, u, cfg.assumed_lag);
         x = rk4([&](const Vec<N>& s) { return quad.deriv(s, physical(applied), w); }, x, kDt);
 
         ekf.predict(
@@ -273,7 +286,7 @@ inline Summary run_quad(const Config& cfg) {
                     [&](const Vec<E>& v) {
                         Vec<N> xs;
                         for (std::size_t i = 0; i < N; ++i) xs[i] = v[i];
-                        const Vec<N> dx = quad.deriv(xs, physical(u), Vec<3>{});
+                        const Vec<N> dx = quad.deriv(xs, physical(modeled), Vec<3>{});
                         Vec<E> dv;
                         for (std::size_t i = 0; i < N; ++i) dv[i] = dx[i];
                         for (std::size_t i = 0; i < 3; ++i) dv[3 + i] += v[N + i];
