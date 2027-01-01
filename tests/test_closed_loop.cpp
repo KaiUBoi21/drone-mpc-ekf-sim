@@ -65,6 +65,14 @@ TEST(Quad, MpcRecoversFromOffsetThatDefeatsClippedLqr) {
     EXPECT_GT(max_error(run(c), 6, 9), 10.0);
 }
 
+TEST(Quad, ToleratesSmallMotorLag) {
+    Config c;
+    c.motor_lag = 0.02;
+    const auto s = run(c);
+    EXPECT_LT(max_error(s, 12, 16), 0.5);
+    EXPECT_NE(s.tracking_rmse, run(Config{}).tracking_rmse);
+}
+
 TEST(Rocket, LandsSoftlyAcrossSeedsAndGusts) {
     for (int seed = 1; seed <= 10; ++seed)
         for (double gust : {0.0, 12.0}) {

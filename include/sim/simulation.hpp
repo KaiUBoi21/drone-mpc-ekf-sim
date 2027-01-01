@@ -22,6 +22,7 @@ struct Config {
     double outage_start = 9.0; // guaranteed position outage window [s]
     double outage_length = 1.0;
     double offset = 1.0;       // multiplier on the quad's initial position error
+    double motor_lag = 0.0;    // quad rotor time constant [s], unknown to MPC and EKF
     std::uint64_t seed = 1;
 };
 
@@ -234,7 +235,10 @@ inline Summary run_quad(const Config& cfg) {
 
     Summary out;
     double nis = 0.0, iterations = 0.0;
-    Vec<M> u = hover;
+    // Identical rotors with a first-order lag put the same lag on total thrust
+    // and on every torque, so it can be applied to u directly.
+    const double response = cfg.motor_lag > 0 ? 1.0 - std::exp(-kDt / cfg.motor_lag) : 1.0;
+    Vec<M> u = hover, applied = hover;
     const int steps = 1600;
     out.samples.reserve(steps);
     for (int k = 0; k < steps; ++k) {
@@ -260,7 +264,8 @@ inline Summary run_quad(const Config& cfg) {
         }
 
         const Vec<3> w = wind.step(t, noise);
-        x = rk4([&](const Vec<N>& s) { return quad.deriv(s, physical(u), w); }, x, kDt);
+        applied = response < 1.0 ? applied + response * (u - applied) : u;
+        x = rk4([&](const Vec<N>& s) { return quad.deriv(s, physical(applied), w); }, x, kDt);
 
         ekf.predict(
             [&](const Vec<E>& s) {
