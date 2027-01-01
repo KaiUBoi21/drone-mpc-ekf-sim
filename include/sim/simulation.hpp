@@ -19,6 +19,8 @@ struct Config {
     double gust = 6.0;         // peak of the 1-cosine gust [m/s]
     double noise = 1.0;        // multiplier on every sensor sigma
     double dropout = 0.1;      // probability that a position fix is lost
+    double outlier = 0.0;      // probability that a position fix is wildly wrong
+    double gate = 0.0;         // reject fixes whose NIS exceeds this, zero accepts all
     double outage_start = 9.0; // guaranteed position outage window [s]
     double outage_length = 1.0;
     double offset = 1.0;       // multiplier on the quad's initial position error
@@ -42,7 +44,7 @@ struct Summary {
     double tracking_rmse = 0.0;
     double estimation_rmse = 0.0;
     double mean_position_nis = 0.0;
-    int fixes = 0;
+    int fixes = 0, rejected = 0;
     double touchdown_vz = 0.0, touchdown_vx = 0.0, touchdown_x = 0.0, touchdown_pitch = 0.0;
     double propellant = 0.0;
     bool landed = false;
@@ -113,6 +115,26 @@ namespace detail {
 inline bool fix_available(const Config& c, double t, Noise& noise) {
     const bool lost = noise.uniform() < c.dropout;
     return !lost && !(t >= c.outage_start && t < c.outage_start + c.outage_length);
+}
+
+// Outliers have 100 times the normal sigma, like a multipath position jump.
+inline double fix_sigma(const Config& c, double sigma, Noise& noise) {
+    return c.outlier > 0 && noise.uniform() < c.outlier ? 100 * sigma : sigma;
+}
+
+// Fuses a position fix unless the gate rejects it.
+template <std::size_t N, std::size_t Z>
+bool fuse(const Config& c, Ekf<N>& ekf, const Vec<Z>& z, const Mat<Z, N>& H, const Mat<Z, Z>& R,
+          Summary& out, double& nis) {
+    const double gate = c.gate > 0 ? c.gate : std::numeric_limits<double>::infinity();
+    const double d2 = ekf.update(z, H, R, gate);
+    if (d2 > gate) {
+        ++out.rejected;
+        return false;
+    }
+    nis += d2;
+    ++out.fixes;
+    return true;
 }
 
 template <class Mpc, std::size_t N, std::size_t M>
@@ -300,11 +322,10 @@ inline Summary run_quad(const Config& cfg) {
         ekf.update(imu, H_imu, R_imu);
         bool fix = false;
         if (k % kFixEvery == 0 && detail::fix_available(cfg, t, noise)) {
-            fix = true;
+            const double sigma = detail::fix_sigma(cfg, s_pos, noise);
             Vec<3> z;
-            for (std::size_t i = 0; i < 3; ++i) z[i] = x[i] + noise.gauss(s_pos);
-            nis += ekf.update(z, H_pos, R_pos);
-            ++out.fixes;
+            for (std::size_t i = 0; i < 3; ++i) z[i] = x[i] + noise.gauss(sigma);
+            fix = detail::fuse(cfg, ekf, z, H_pos, R_pos, out, nis);
         }
 
         Sample s;
@@ -436,10 +457,9 @@ inline Summary run_rocket(const Config& cfg) {
         ekf.update(Vec<2>{{x[4] + noise.gauss(s_att), x[5] + noise.gauss(s_gyro)}}, H_imu, R_imu);
         bool fix = false;
         if (k % kFixEvery == 0 && detail::fix_available(cfg, t, noise)) {
-            fix = true;
-            nis += ekf.update(Vec<2>{{x[0] + noise.gauss(s_pos), x[1] + noise.gauss(s_pos)}}, H_pos,
-                              R_pos);
-            ++out.fixes;
+            const double sigma = detail::fix_sigma(cfg, s_pos, noise);
+            const Vec<2> z{{x[0] + noise.gauss(sigma), x[1] + noise.gauss(sigma)}};
+            fix = detail::fuse(cfg, ekf, z, H_pos, R_pos, out, nis);
         }
 
         Sample s;
