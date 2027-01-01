@@ -18,39 +18,49 @@ int usage() {
     return 2;
 }
 
+// The whole text must be a number in [low, high]. Comparing this way round also
+// rejects nan.
+double number(const std::string& text, double low, double high) {
+    std::size_t used = 0;
+    const double v = std::stod(text, &used);
+    if (used != text.size() || !(v >= low && v <= high)) throw std::out_of_range(text);
+    return v;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     sim::Config cfg;
     std::string csv;
+    std::string key, value;
     try {
         for (int i = 1; i < argc; i += 2) {
             if (i + 1 >= argc) return usage();
-            const std::string key = argv[i], value = argv[i + 1];
+            key = argv[i], value = argv[i + 1];
             if (key == "--vehicle" && (value == "quad" || value == "rocket"))
                 cfg.vehicle = value == "quad" ? sim::Vehicle::kQuad : sim::Vehicle::kRocket;
             else if (key == "--controller" && (value == "mpc" || value == "lqr"))
                 cfg.controller = value == "mpc" ? sim::Controller::kMpc : sim::Controller::kLqr;
             else if (key == "--gust")
-                cfg.gust = std::stod(value);
+                cfg.gust = number(value, 0, 100);
             else if (key == "--noise")
-                cfg.noise = std::stod(value);
+                cfg.noise = number(value, 0, 100);
             else if (key == "--dropout")
-                cfg.dropout = std::stod(value);
+                cfg.dropout = number(value, 0, 1);
             else if (key == "--outlier")
-                cfg.outlier = std::stod(value);
+                cfg.outlier = number(value, 0, 1);
             else if (key == "--gate")
-                cfg.gate = std::stod(value);
+                cfg.gate = number(value, 0, 1e+09);
             else if (key == "--outage-start")
-                cfg.outage_start = std::stod(value);
+                cfg.outage_start = number(value, 0, 1000);
             else if (key == "--outage-length")
-                cfg.outage_length = std::stod(value);
+                cfg.outage_length = number(value, 0, 1000);
             else if (key == "--offset")
-                cfg.offset = std::stod(value);
+                cfg.offset = number(value, -100, 100);
             else if (key == "--motor-lag")
-                cfg.motor_lag = std::stod(value);
+                cfg.motor_lag = number(value, 0, 10);
             else if (key == "--assumed-lag")
-                cfg.assumed_lag = std::stod(value);
+                cfg.assumed_lag = number(value, 0, 10);
             else if (key == "--seed")
                 cfg.seed = std::stoull(value);
             else if (key == "--csv")
@@ -59,6 +69,7 @@ int main(int argc, char** argv) {
                 return usage();
         }
     } catch (const std::logic_error&) {
+        std::fprintf(stderr, "bad value for %s: %s\n", key.c_str(), value.c_str());
         return usage();
     }
 
