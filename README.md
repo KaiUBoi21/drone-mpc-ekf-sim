@@ -70,9 +70,20 @@ MPC and LQR only separate when inputs saturate. Quadcopter tracking RMSE against
 | 3.9 m | 0.758 m | diverges |
 | 5.3 m | diverges | diverges |
 
+Rotors take time to change speed. `--motor-lag` adds a first-order lag to the quadcopter plant, and `--assumed-lag` tells the controller and filter about it. The controller then overdrives its command so the rotors reach the requested input within one control period. Runs out of five seeds that stay within 1 m tracking RMSE, MPC:
+
+| Rotor lag | Not compensated | Compensated |
+|---|---|---|
+| 20 ms | 5 | 5 |
+| 40 ms | 3 | 5 |
+| 60 ms | 0 | 5 |
+| 80 ms | 0 | 1 |
+
+Compensation mostly fails at 80 ms. It is applied after MPC, which plans neither for the lag nor for the overdriven command hitting its limits.
+
 ## Limitations
 
 - The quadcopter MPC linearizes about hover, so errors that demand large tilt angles leave its valid region. That is why it also fails at 5.3 m.
 - Attitude is measured directly rather than estimated from raw accelerometer and magnetometer data.
-- Motor dynamics, ground effect, and actuator delay are not modeled.
+- Rotor lag is the only actuator model, and the rocket has none. Ground effect and pure delay are not modeled.
 - Rocket aerodynamics are reduced to lateral linear drag.
