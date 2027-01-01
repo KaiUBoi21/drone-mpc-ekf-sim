@@ -12,7 +12,7 @@ int usage() {
     std::fprintf(stderr,
                  "usage: simulate [--vehicle quad|rocket] [--controller mpc|lqr] [--gust M/S]\n"
                  "                [--noise SCALE] [--dropout P] [--outlier P] [--gate NIS]\n"
-                 "                [--offset SCALE]\n"
+                 "                [--outage-start S] [--outage-length S] [--offset SCALE]\n"
                  "                [--motor-lag SECONDS] [--assumed-lag SECONDS]\n"
                  "                [--seed N] [--csv FILE]\n");
     return 2;
@@ -41,6 +41,10 @@ int main(int argc, char** argv) {
                 cfg.outlier = std::stod(value);
             else if (key == "--gate")
                 cfg.gate = std::stod(value);
+            else if (key == "--outage-start")
+                cfg.outage_start = std::stod(value);
+            else if (key == "--outage-length")
+                cfg.outage_length = std::stod(value);
             else if (key == "--offset")
                 cfg.offset = std::stod(value);
             else if (key == "--motor-lag")
