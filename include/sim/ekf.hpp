@@ -1,5 +1,7 @@
 #pragma once
 
+#include <limits>
+
 #include "sim/mat.hpp"
 
 namespace sim {
@@ -18,18 +20,22 @@ public:
     }
 
     // Returns the normalized innovation squared, which is chi-squared with Z
-    // degrees of freedom when the filter is consistent.
+    // degrees of freedom when the filter is consistent. A measurement above the
+    // gate leaves the state and covariance untouched.
     template <std::size_t Z>
-    double update(const Vec<Z>& z, const Mat<Z, N>& H, const Mat<Z, Z>& R) {
+    double update(const Vec<Z>& z, const Mat<Z, N>& H, const Mat<Z, Z>& R,
+                  double gate = std::numeric_limits<double>::infinity()) {
         const Vec<Z> y = z - H * x;
         const Mat<Z, N> HP = H * P;
         const Mat<Z, Z> S = HP * H.t() + R;
+        const double nis = (y.t() * solve_spd(S, y))[0];
+        if (nis > gate) return nis;
         const Mat<N, Z> K = solve_spd(S, HP).t();
         x += K * y;
         // Joseph form stays symmetric positive semidefinite under round-off.
         const Mat<N, N> IKH = Mat<N, N>::identity() - K * H;
         P = IKH * P * IKH.t() + K * R * K.t();
-        return (y.t() * solve_spd(S, y))[0];
+        return nis;
     }
 
     Vec<N> x;

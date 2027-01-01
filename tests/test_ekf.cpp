@@ -54,3 +54,15 @@ TEST(Ekf, ConvergesFromWrongInitialState) {
 TEST(Ekf, DropoutsIncreaseUncertainty) {
     EXPECT_GT(run_pendulum(1, 0.8).final_sigma, run_pendulum(1, 0.0).final_sigma);
 }
+
+// Prior variance 1 and noise variance 1 give S = 2, so the residuals 2 and 6
+// have a squared distance of 2 and 18.
+TEST(Ekf, GateRejectsAnOutlier) {
+    Ekf<1> f(Vec<1>{{0.0}}, Mat<1, 1>::identity());
+    const auto one = Mat<1, 1>::identity();
+    EXPECT_NEAR(f.update(Vec<1>{{6.0}}, one, one, 10.0), 18.0, 1e-12);
+    EXPECT_EQ(f.x[0], 0.0);
+    EXPECT_EQ(f.P(0, 0), 1.0);
+    EXPECT_NEAR(f.update(Vec<1>{{2.0}}, one, one, 10.0), 2.0, 1e-12);
+    EXPECT_NEAR(f.x[0], 1.0, 1e-12);
+}
