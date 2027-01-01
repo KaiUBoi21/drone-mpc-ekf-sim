@@ -82,6 +82,45 @@ TEST(Quad, LagCompensationRestoresStability) {
     EXPECT_LT(max_error(run(c), 12, 16), 0.5);
 }
 
+TEST(Quad, GateSurvivesOutlierFixes) {
+    for (int seed = 1; seed <= 3; ++seed) {
+        Config c;
+        c.seed = seed;
+        c.outlier = 0.1;
+        EXPECT_GT(run(c).estimation_rmse, 1.0) << seed;
+        c.gate = 16;
+        const auto s = run(c);
+        EXPECT_GT(s.rejected, 0) << seed;
+        EXPECT_LT(s.estimation_rmse, 0.2) << seed;
+        EXPECT_LT(max_error(s, 12, 16), 0.5) << seed;
+    }
+}
+
+// With no outliers, a loose gate must not throw away good fixes, even the first
+// one after the outage.
+TEST(Quad, GateAcceptsGoodFixes) {
+    for (int seed = 1; seed <= 3; ++seed) {
+        Config c;
+        c.seed = seed;
+        c.gate = 25;
+        EXPECT_EQ(run(c).rejected, 0) << seed;
+    }
+}
+
+TEST(Rocket, GateLandsDespiteOutlierFixes) {
+    for (int seed = 1; seed <= 3; ++seed) {
+        Config c;
+        c.vehicle = Vehicle::kRocket;
+        c.seed = seed;
+        c.outlier = 0.1;
+        c.gate = 16;
+        const auto s = run(c);
+        ASSERT_TRUE(s.landed) << seed;
+        EXPECT_LT(std::fabs(s.touchdown_x), 2.0) << seed;
+        EXPECT_LT(std::fabs(s.touchdown_vz), 1.5) << seed;
+    }
+}
+
 TEST(Rocket, LandsSoftlyAcrossSeedsAndGusts) {
     for (int seed = 1; seed <= 10; ++seed)
         for (double gust : {0.0, 12.0}) {
